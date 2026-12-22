@@ -85,10 +85,10 @@ export function suggest(x, item, last, loc) {
   if (zeit) return fill(S.map(s => make(null, null, pause ? low : (s.seconds || low) + x.step)), pause ? { k: 'pause' } : { k: 'sec', v: x.step });
   // Ohne Geräte oder Langhantel gibt es kein Zusatzgewicht: dann langsamer statt schwerer
   const noExtra = !!fix || bw && !!loc && !['maschine', 'langhantel'].some(q => loc.equipment.includes(q));
-  const W = s => fix || (bw && noExtra ? null : s.weight || null), top = Math.max(...S.map(s => W(s) || 0)), heavy = s => (W(s) || 0) === top;
+  const W = s => bw && noExtra ? null : s.weight || fix, top = Math.max(...S.map(s => W(s) || 0)), heavy = s => (W(s) || 0) === top;
   const full = S.filter(heavy).every(s => (s.reps || 0) >= high), floor = v => Math.max(x.step, Math.floor(v / x.step + 1e-9) * x.step);
   if (pause) {
-    if (fix) return fill(S.map(() => make(fix, low, null)), { k: 'pause' });
+    if (fix) return fill(S.map(s => make(W(s), low, null)), { k: 'pause' });
     if (bw) return fill(S.map(s => make(W(s), Math.max(1, Math.round((s.reps || low) * .75)), null)), { k: 'pause' });
     return fill(S.map(s => make(W(s) ? floor(W(s) * .9) : null, heavy(s) ? low : s.reps, null)), { k: 'pause10' });
   }
