@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0E0D0B">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="Trainingsbuch">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Trainingsbuch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/version.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<div id="home">
+  <header class="top"><img src="icons/icon-192.png" width="52" height="52" alt=""><h1>Trainingsbuch</h1></header>
+  <main>
+    <div id="banners"></div>
+    <p class="muted" id="loading" data-t="loading"></p>
+    <div id="start" hidden>
+      <section class="card"><h2 data-t="testHead"></h2><p data-t="testText"></p>
+        <button type="button" class="btn primary big" data-act="start" data-t="testStart"></button>
+        <p class="muted small" data-t="timerNote"></p></section>
+      <section class="card"><h2 data-t="savedList"></h2><div id="list"></div></section>
+    </div>
+    <p class="muted small foot" id="foot"></p>
+  </main>
+</div>
+
+<section id="run" class="layer" role="dialog" aria-modal="true" data-al="running" hidden>
+  <div class="rin">
+    <div class="rhead"><span class="clock" id="rClock" aria-hidden="true"></span><span id="rTitle"></span><button type="button" class="btn" id="rEnd" data-t="end"></button></div>
+    <div class="strip" id="rStrip" role="group" data-al="exercises"></div>
+    <div class="stage">
+      <div class="what"><h2 id="rName"></h2><p id="rGoal"></p><p id="rLast"></p></div>
+      <div class="plates" id="rPlates"></div>
+      <div class="setline"><b id="rSet" aria-live="polite"></b><button type="button" id="rUndo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></svg><span data-t="undo"></span></button></div>
+      <div class="steps" id="rSteps">
+        <div class="step" id="stepA"><button type="button" data-d="-1">−</button><label><input id="numA" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="–" maxlength="6"><span id="unitA"></span></label><button type="button" data-d="1">+</button></div>
+        <div class="step" id="stepB"><button type="button" data-d="-1">−</button><label><input id="numB" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="–" maxlength="4"><span id="unitB"></span></label><button type="button" data-d="1">+</button></div>
+      </div>
+      <p class="alldone" id="rAll" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></p>
+    </div>
+    <div class="rest" id="rRest">
+      <p id="restIdle" data-t="restIdle"></p>
+      <div id="restOn" hidden><span class="t" id="restT"></span><span class="lab" id="restL"></span>
+        <button type="button" id="restMinus">−15</button><button type="button" id="restPlus">+15</button><button type="button" id="restSkip"></button><i id="restBar"></i></div>
+      <p class="msg" id="rMsg" role="alert" hidden></p>
+    </div>
+    <button type="button" class="go" id="rMain"></button>
+  </div>
+</section>
+
+<section id="dialog" class="layer" role="dialog" aria-modal="true" aria-labelledby="dHead" hidden>
+  <div class="bar"><button type="button" class="btn quiet" id="dBack"></button><button type="button" class="btn primary" id="dMain"></button></div>
+  <div class="scroll"><h2 id="dHead"></h2><div id="dBody"></div></div>
+  <p class="msg" id="dMsg" role="alert" hidden></p>
+</section>
+
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastBtn" data-t="undo"></button></div>
+</body>
+</html>

@@ -1,0 +1,2 @@
+/* Farben: nur hier festgelegt. Weitere Farbwelten kommen nach dem Mini-Test dazu. */
+:root,[data-theme=nachtschicht]{--bg:#0E0D0B;--surface:#1A1814;--raised:#2A2620;--field:#0B0A08;--line:#4A4339;--ink:#F4EDE0;--muted:#A99E8B;--main:#F2C230;--on-main:#121110;--accent:#E08A1E;--soft:#2A2416;--err:#FF9A85;--err-bg:#3A1912}
