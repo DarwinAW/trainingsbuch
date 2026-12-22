@@ -2,24 +2,26 @@
 
 Installierbare Web-App, die Satz für Satz durch das Krafttraining führt. Läuft ohne Server und ohne Internet, alle Daten bleiben am eigenen Gerät.
 
-Stand: Mini-Test mit einem laufenden Training, Pausentimer und Speichern am Gerät.
+Funktionen: Vorschlag für das nächste Training, laufendes Training mit einer Übung pro Bildschirm, Vorschläge Satz für Satz, Pausentimer, Verlauf und Statistik mit Wochenbild, Vorlagen, Übungen und Orte bearbeiten, Sport eintragen, Sicherung und Einspielen, Text-Export, Deutsch und Englisch, fünf Farbwelten.
 
 Dieses Repository ist öffentlich und enthält nur Programmcode und erfundene Testdaten, niemals echte Trainings, Gewichte, Orte oder Sicherungen.
 
 ## Prüfen
 
     node tests/check.mjs          # Sprachdateien, Dateiliste, eigene Namen, Kontraste
+    node tests/model.mjs          # Vorschläge, Rekorde, Wochen
     python3 tests/handy.py        # Durchlauf im Handy-Format (Playwright)
 
 Mit `NACHBAR=/pfad/zum/filmtagebuch` prüft der Durchlauf auch, dass sich beide Apps unter derselben Adresse nicht stören.
 
 ## Aufbau
 
-- `js/store.js`: einziger Zugang zum Speicher (IndexedDB, im Mini-Test `trainingsbuch-test`)
+- `js/store.js`: einziger Zugang zum Speicher (IndexedDB `trainingsbuch`)
+- `js/model.js`: Vorschläge, Rekorde, Statistik, Text-Export, Zusammenführen
+- `js/catalog.js`: eingebaute Übungen und neutrale Vorlagen
 - `js/run.js`: laufendes Training und Pause, `js/timer.js`: Ton, Vibration, wacher Bildschirm
-- `js/catalog.js`: Übungen und Vorlage des Mini-Tests
-- `css/themes.css`: alle Farben
-- `js/lang/`: alle Texte in beiden Sprachen
+- `js/home.js`, `js/hist.js`, `js/more.js`, `js/edit.js`, `js/poster.js`: Ansichten, `js/archive.js`: Sicherung
+- `css/themes.css`: alle Farben, `js/lang/`: alle Texte in beiden Sprachen
 - `js/version.js`: Versionsnummer, bei jeder Veröffentlichung erhöhen
 
 ## Schriften

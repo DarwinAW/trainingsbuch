@@ -6,7 +6,8 @@ const CACHE = PREFIX + self.APP_VERSION;
 const FILES = [
   './', 'manifest.webmanifest',
   'css/fonts.css', 'css/themes.css', 'css/app.css',
-  'js/version.js', 'js/app.js', 'js/run.js', 'js/timer.js', 'js/catalog.js', 'js/store.js', 'js/i18n.js', 'js/util.js', 'js/ui.js',
+  'js/version.js', 'js/theme.js', 'js/app.js', 'js/home.js', 'js/run.js', 'js/timer.js', 'js/edit.js', 'js/hist.js', 'js/poster.js',
+  'js/more.js', 'js/archive.js', 'js/model.js', 'js/catalog.js', 'js/store.js', 'js/i18n.js', 'js/util.js', 'js/ui.js',
   'js/lang/de.js', 'js/lang/en.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'fonts/anton-latin-400-normal.woff2', 'fonts/anton-latin-ext-400-normal.woff2',
