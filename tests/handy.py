@@ -129,6 +129,20 @@ with sync_playwright() as p:
     g.clock.run_for(91000); ok('Pause vorbei: genau ein Signal', g.evaluate('window._v') == 1 and 'Pause vorbei' in txt(g, '#restL') and not fits(g), (g.evaluate('window._v'), txt(g, '#restL'), fits(g))); shot(g, 'pause-vorbei')
     tap(g, '#rMain'); g.clock.fast_forward(300000); g.clock.run_for(500); ok('Nach langer Zeit im Hintergrund: Zeit stimmt, kein spätes Läuten', g.evaluate('window._v') == 1 and re.search(r'seit 3:3\d', txt(g, '#restL')), txt(g, '#restL'))
     tap(g, '#restSkip'); ok('OK schließt den Hinweis', g.locator('#restOn').is_hidden())
+    # Letzter Satz einer Übung: Überspringen oder Auslaufen führt direkt zur nächsten
+    def step(ms=600): g.clock.run_for(ms)
+    step(); tap(g, '#rMain'); step(); ok('Nach dem letzten Satz bleibt die Übung während der Pause', label(g) == 'Weiter: Latzug' and low(txt(g, '#rName')) == 'klimmzüge')
+    tap(g, '#restSkip'); ok('Überspringen führt direkt zur nächsten Übung', low(txt(g, '#rName')) == 'latzug' and label(g) == 'Satz fertig' and g.locator('#restOn').is_hidden())
+    tap(g, '#rMain'); ok('Versehentlicher zweiter Tipp zählt keinen Satz', 'Gewicht' not in txt(g, '#rRest') and '0 / 3' in txt(g, '#rStrip [data-p="1"]')); step()
+    g.locator('#numA').fill('40'); g.locator('#numA').blur()
+    tap(g, '#rMain'); step(); tap(g, '#restSkip'); ok('Überspringen zwischen zwei Sätzen bleibt bei der Übung', low(txt(g, '#rName')) == 'latzug' and txt(g, '#rSet') == 'Satz 2 von 3')
+    for _ in range(2): step(); tap(g, '#rMain')
+    v = g.evaluate('window._v'); tap(g, '.plate.done >> nth=0'); step(91000); ok('Beim Korrigieren springt nichts weg', txt(g, '#rSet') == 'Satz 1 korrigieren' and g.evaluate('window._v') == v + 1)
+    tap(g, '#rMain'); step(); ok('Danach geht es von selbst weiter', low(txt(g, '#rName')) == 'rudern am kabelzug' and 'Pause vorbei' in txt(g, '#restL')); shot(g, 'automatisch-weiter')
+    g.locator('#numA').fill('50'); g.locator('#numA').blur()
+    for _ in range(3): tap(g, '#rMain'); step()
+    ok('Letzter Satz Rudern', label(g) == 'Weiter: Curls mit Kurzhanteln'); step(91000); ok('Auslaufen führt von selbst zur nächsten Übung', low(txt(g, '#rName')) == 'curls mit kurzhanteln' and txt(g, '#rSet') == 'Satz 1 von 3' and '0 / 3' in txt(g, '#rStrip [data-p="3"]'))
+    tap(g, '#rStrip [data-p="2"]'); step(5000); ok('Fertige Übung ansehen: kein Wegspringen', low(txt(g, '#rName')) == 'rudern am kabelzug'); tap(g, '#rStrip [data-p="3"]')
     on = g.evaluate('window._w'); tap(g, '#rEnd'); tap(g, '#dMain'); g.locator('#run').wait_for(state='hidden'); ok('Bildschirm bleibt nur im Training an', on == 1 and g.evaluate('window._w') == 0, on); ok('Keine Fehler (Timer)', not g.errs, g.errs); c.close()
 
     # ---------- Alle Größen, beide Sprachen, ganzes Training bis zum Schluss ----------

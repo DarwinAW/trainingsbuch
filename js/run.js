@@ -109,6 +109,18 @@ function ticking() {
   if (!R) return;
   text($('#rClock'), clock((Date.now() - Date.parse(R.start)) / 1000));
   renderRest();
+  // Pause nach dem letzten Satz einer Übung vorbei: von selbst zur nächsten.
+  // Nie im Hintergrund, nie beim Korrigieren und nie mit einem veralteten Stand.
+  if (movesOn() && R.rest.end <= Date.now() && document.visibilityState === 'visible' && $('#dialog').hidden && !store.changedElsewhere()) { goNext(); lastTap = Date.now(); }
+}
+// rest.from: Übung, deren letzter Satz diese Pause ausgelöst hat
+const movesOn = () => !!R.rest && R.rest.from === R.pos && R.fix == null && openSet(cur()) < 0 && nextPos() >= 0;
+function goNext() {
+  R.pos = nextPos(); R.fix = null; if (R.rest) R.rest.from = null;
+  change(); showCurrent();
+}
+function endRest() {
+  if (movesOn()) { R.rest = null; goNext(); lastTap = Date.now(); } else { R.rest = null; change(); }
 }
 function renderRest() {
   const r = R.rest, now = Date.now(), over = !!r && r.end <= now;
@@ -124,7 +136,8 @@ function renderRest() {
 function adjustRest(sec) {
   if (!R.rest) return;
   const end = R.rest.end + sec * 1000;
-  R.rest = end <= Date.now() ? null : { end, total: Math.max(1, R.rest.total + sec) };
+  if (end <= Date.now()) return endRest();
+  R.rest = { ...R.rest, end, total: Math.max(1, R.rest.total + sec) };
   change();
 }
 
@@ -134,8 +147,8 @@ function mainTap() {
   if (document.activeElement && document.activeElement.matches('input')) document.activeElement.blur();
   const e = cur(), i = active(), s = e.sets[i], type = exercise(e.exerciseId).type;
   if (i < 0) {
-    const n = nextPos(); if (n < 0) return finish();
-    R.pos = n; R.fix = null; change(); showCurrent(); return;
+    if (nextPos() < 0) return finish();
+    goNext(); return;
   }
   const miss = type === 'zeit' ? !s.seconds && ['needSec', '#numB'] : type === 'kg' && s.weight == null ? ['needWeight', '#numA'] : !s.reps && ['needReps', '#numB'];
   if (miss) { message(t(miss[0])); $(miss[1]).focus(); return; }
@@ -144,7 +157,7 @@ function mainTap() {
   s.done = true;
   const next = e.sets[openSet(e)];
   if (next && !e.last) { next.weight = s.weight; if (type === 'zeit') next.seconds = s.seconds; else next.reps = s.reps; }     // noch keine Vorwerte: vom Satz davor übernehmen
-  R.rest = nextPos() < 0 ? null : { end: now + e.restSec * 1000, total: e.restSec };
+  R.rest = nextPos() < 0 ? null : { end: now + e.restSec * 1000, total: e.restSec, from: openSet(e) < 0 ? R.pos : null };
   change();
 }
 function undo() {
@@ -196,7 +209,7 @@ export function init(h) {
   hooks = h;
   const on = (sel, ev, fn) => $(sel).addEventListener(ev, e => { if (R) fn(e); });
   on('#rMain', 'click', mainTap); on('#rUndo', 'click', undo); on('#rEnd', 'click', finish);
-  on('#rStrip', 'click', e => { const b = e.target.closest('[data-p]'); if (b) { R.pos = +b.dataset.p; R.fix = null; change(); showCurrent(); } });
+  on('#rStrip', 'click', e => { const b = e.target.closest('[data-p]'); if (b) { R.pos = +b.dataset.p; R.fix = null; if (R.rest) R.rest.from = null; change(); showCurrent(); } });
   on('#rPlates', 'click', e => { const b = e.target.closest('[data-s]'); if (b) { const k = +b.dataset.s; R.fix = cur().sets[k].done && R.fix !== k ? k : null; change(); } });
   for (const f of ['A', 'B']) {
     on('#step' + f, 'click', e => { const b = e.target.closest('[data-d]'); if (b) step(f, +b.dataset.d); });
@@ -207,7 +220,7 @@ export function init(h) {
     on('#num' + f, 'keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); } });
   }
   on('#restMinus', 'click', () => adjustRest(-15)); on('#restPlus', 'click', () => adjustRest(15));
-  on('#restSkip', 'click', () => { R.rest = null; change(); });
+  on('#restSkip', 'click', endRest);
   document.addEventListener('click', timer.unlockSound);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R) { ticking(); timer.keepAwake(true); } });
 }
