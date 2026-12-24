@@ -23,7 +23,7 @@ for (const f of app) if (!list.includes(f)) no('nicht offline verfügbar: ' + f)
 for (const f of list) if (!files.includes(f)) no('gibt es nicht: ' + f);
 
 // 3. Keine externen Adressen, keine Datendateien
-for (const f of files.filter(f => /\.(js|css|html|webmanifest)$/.test(f))) if (/https?:\/\//.test(read(f))) no('externe Adresse in ' + f);
+for (const f of files.filter(f => /\.(js|css|html|webmanifest)$/.test(f))) if (!['js/cloud.js', 'index.html'].includes(f) && /https?:\/\//.test(read(f)) || f === 'index.html' && (read(f).match(/https?:\/\/[^\s;"]+/g) || []).some(u => !/^https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com$/.test(u))) no('externe Adresse in ' + f);
 for (const f of files.filter(f => f !== 'package.json')) if (/\.(json|csv|pdf|xlsx|zip)$/i.test(f) || /sicherung|backup/i.test(f)) no('Datendatei im Repository: ' + f);
 
 // 4. Eigene Namen, weil andere Apps unter derselben Adresse laufen

@@ -7,6 +7,7 @@ import * as hist from './hist.js';
 import * as more from './more.js';
 import * as edit from './edit.js';
 import * as timer from './timer.js';
+import * as konto from './sync.js';
 import { reminder } from './archive.js';
 import { onChange, say, hush, initUi, followKeyboard, refreshPage, dialogAct, closeAll, errText } from './ui.js';
 
@@ -33,6 +34,7 @@ function banners() {
     (ui.loadErr ? b(t('errLoad', ui.loadErr), 'retry', 'retry', true) : '') +
     (ui.update ? b(t('updateText'), 'update', 'update') : '') +
     (standalone() ? '' : ui.install ? b(t('installText'), 'install', 'install') : isIos() ? b(t('installIos')) : '') +
+    (konto.state.status === 'login' ? b(t('syncLogin'), 'account', 'signIn', true) : konto.state.status === 'error' ? b(t('syncError', konto.state.code), 'syncnow', 'retry', true) : '') +
     (due ? b(due, 'backup', 'backupShort') : '');
 }
 function showErr(e) {
@@ -48,6 +50,7 @@ const ACTS = {
   tab: v => { if (ui.tab === v) { scrollTo(0, 0); return; } ui.tab = v; hist.reset(); render(); scrollTo(0, 0); },
   lang: async v => { setLang(v); applyTexts(document); render(); try { await store.setSettings({ language: v }); } catch (e) { say(errText(e), { err: true }); } },
   theme: async v => { self.THEME.set(v); render(); try { await store.setSettings({ theme: v }); } catch (e) { say(errText(e), { err: true }); } },
+  account: () => more.acts.page('account'),
   retry: () => start(), reload: () => location.reload(),
   update: () => { asked = true; if (ui.update) ui.update.postMessage('update'); },
   install: async () => { const p = ui.install; if (!p) return; ui.install = null; p.prompt(); await p.userChoice; banners(); },
@@ -64,6 +67,7 @@ const fonts = Promise.race([
   Promise.all(['400 20px "Anton"', '600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '400 16px "Figtree"', '600 16px "Figtree"', '700 16px "Figtree"'].map(f => document.fonts.load(f))).catch(() => {}),
   new Promise(r => setTimeout(r, 1500)),
 ]);
+let linked = false;
 async function start() {
   ui.loadErr = null; banners();
   try {
@@ -76,6 +80,7 @@ async function start() {
   // Auch wenn die Datenbank klemmt: ein laufendes Training kommt immer zurück.
   if (!run.isOpen()) { const d = await store.loadDraft('training', x => !x.id || store.data.sessions.some(s => s.id === x.id)); if (d && !run.isOpen()) run.open(d); }
   if (!run.isOpen() && ui.ready && !edit.formOpen()) { const f = await store.loadDraft('form', x => !x.rec || edit.formDone(x)); if (f && !run.isOpen()) edit.openForm(f); }
+  if (ui.ready && !linked) { linked = true; konto.start({ status: () => { banners(); more.syncStatus(); }, data: () => render() }); }
   await fonts;
   document.documentElement.dataset.ready = '1';
 }

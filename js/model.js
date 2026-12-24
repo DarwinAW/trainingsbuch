@@ -164,3 +164,33 @@ export function mergeData(D, F, now) {
   out.locations = out.locations.map(l => l.active && !used.has(l.id) && !F.locations.some(f => f.id === l.id) && theirs.some(f => norm(locName(f)) === norm(locName(l))) ? { ...l, active: false, updatedAt: now } : l);
   return { ...out, added, same };
 }
+
+/* ---------- Gerät zum ersten Mal mit dem Konto verbinden ---------- */
+// L = dieses Gerät, R = Konto. Der jüngere Stand gilt, auch bei Gelöschtem. Orte und Vorlagen, die die App beim ersten Start
+// von selbst angelegt hat und die nie benutzt wurden, treten zurück, damit nichts doppelt dasteht.
+export function joinFirst(L, R, now, newer) {
+  const KINDS = ['sessions', 'exercises', 'templates', 'locations'], out = {}, there = {}, ids = { exercises: new Map(), templates: new Map(), locations: new Map() };
+  const used = new Set(live(L).map(s => s.locationId)), usedTpl = new Set(live(L).map(s => s.templateId)), full = R.locations.some(l => l.active);
+  const idle = (k, x) => full && (k === 'locations' ? !used.has(x.id) : k === 'templates' && !usedTpl.has(x.id) && !x.name && !used.has(x.locationId));
+  for (const k of KINDS) {
+    there[k] = new Map(R[k].map(x => [x.id, x])); out[k] = new Map(there[k]);
+    for (const x of L[k]) { const r = there[k].get(x.id); if (!r || !idle(k, x) && newer(x, r) < 0) out[k].set(x.id, x); }
+  }
+  const only = k => L[k].filter(x => !there[k].has(x.id)), drop = (k, x, twin) => { out[k].delete(x.id); if (twin) ids[k].set(x.id, twin.id); };
+  for (const x of only('exercises')) { const y = x.name && R.exercises.find(o => o.active && o.name && norm(o.name) === norm(x.name)); if (y) drop('exercises', x, y); }
+  for (const x of only('locations')) { const y = R.locations.find(o => o.active && norm(locName(o)) === norm(locName(x))); if (y) drop('locations', x, y); }
+  const place = id => ids.locations.get(id) || id;
+  for (const x of only('templates')) {
+    const y = R.templates.find(o => o.active && o.locationId === place(x.locationId) && norm(o.name) === norm(x.name) && o.slot === x.slot && o.addon === x.addon);
+    if (y || idle('templates', x)) drop('templates', x, y);
+  }
+  for (const x of only('locations')) if (out.locations.has(x.id) && !x.name && idle('locations', x) && ![...out.templates.values()].some(o => o.locationId === x.id)) drop('locations', x);
+  const ref = (k, id) => ids[k].get(id) || id, put = (k, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) out[k].set(x.id, { ...y, updatedAt: now }); };
+  for (const x of [...out.templates.values()]) put('templates', x, { ...x, locationId: place(x.locationId), items: x.items.map(i => ({ ...i, exerciseId: ref('exercises', i.exerciseId) })) });
+  for (const x of [...out.sessions.values()]) put('sessions', x, { ...x, locationId: place(x.locationId), templateId: ref('templates', x.templateId), exercises: x.exercises.map(e => ({ ...e, exerciseId: ref('exercises', e.exerciseId) })) });
+  const dirty = {}; for (const k of KINDS) for (const x of out[k].values()) if (there[k].get(x.id) !== x) dirty[k + ':' + x.id] = x.updatedAt;
+  // Wochenziel und Pause: Ein Gerät ohne Trainings übernimmt sie vom Konto
+  const mine = R.prefs && (!live(L).length || !L.prefs.updatedAt || newer(L.prefs, R.prefs) >= 0) ? null : { ...L.prefs, updatedAt: L.prefs.updatedAt || now };
+  if (mine) dirty['settings:prefs'] = mine.updatedAt;
+  return { ...Object.fromEntries(KINDS.map(k => [k, [...out[k].values()]])), prefs: mine || R.prefs, dirty };
+}

@@ -77,6 +77,7 @@ summary::after{content:"+";font-size:26px;color:var(--hi)}
 .stepper b{font:700 44px/1 var(--f-num)}
 .banner{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--soft);border-left:5px solid var(--main);border-radius:4px;padding:10px 12px}
 .banner.err{background:var(--err-bg);border-color:var(--err);color:var(--err)}
+.banner span{min-width:0;overflow-wrap:anywhere}
 .banner .btn{flex:none}
 .btn{min-height:50px;padding:0 16px;border:2px solid var(--line);border-radius:4px;background:var(--raised);font:700 17px/1.1 var(--f-num);letter-spacing:.05em;text-transform:uppercase}
 .btn.primary{background:var(--main);border-color:var(--main);color:var(--on-main)}
@@ -146,7 +147,7 @@ main .month{margin:8px 0 -4px;color:var(--hi)}
 .langrow{display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:700}
 .langrow .seg{flex:0 1 210px}
 .menu{border-top:1px solid var(--line)}
-.menu .vrow{min-height:72px;font-size:17px}
+.menu .vrow{min-height:62px;font-size:17px}
 .swatch{flex:none;width:44px;height:44px;border-radius:4px;border:2px solid var(--line);background:linear-gradient(90deg,var(--main) 0 60%,var(--accent) 60%)}
 .themes{display:grid;gap:10px}
 .theme{display:flex;align-items:center;gap:14px;min-height:64px;padding:8px 14px 8px 8px;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-align:left}

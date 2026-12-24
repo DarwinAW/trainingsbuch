@@ -1,5 +1,6 @@
 // Einziger Zugang zum Speicher am Gerät. Die Oberfläche greift nie direkt auf die Datenbank zu.
 // Baustein aus dem Filmtagebuch.
+import { BUILTIN } from './catalog.js';
 const DB_NAME = 'trainingsbuch', DB_VERSION = 1, DRAFT_KEY = DB_NAME + '-entwurf-', STAMP_KEY = DB_NAME + '-stand', WAIT_MS = 8000;
 export const DATA = ['sessions', 'exercises', 'templates', 'locations'];
 const STORES = [...DATA, 'settings'];
@@ -59,7 +60,8 @@ async function run(stores, mode, fn, again) {
 }
 
 // Marke für andere offene Fenster: Hat sich der Bestand geändert, laden sie ihn beim Zurückkehren neu.
-let stamp = null;
+let stamp = null, onWrite = () => {};
+export const onCommit = fn => { onWrite = fn; };
 const readStamp = () => { try { return localStorage.getItem(STAMP_KEY); } catch (e) { return stamp; } };
 function mark() { stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); try { localStorage.setItem(STAMP_KEY, stamp); } catch (e) { /* egal */ } }
 
@@ -75,9 +77,39 @@ export async function load() {
   stamp = s0;
 }
 
+// Inhalt in fester Reihenfolge, zum Vergleichen
+const flat = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [c]) => a < c ? -1 : 1)) : v);
+// Für den Abgleich: Eine Änderung ist immer jünger als der Stand davor, auch wenn die Uhr eines Geräts falsch geht.
+const later = (now, old) => old && old.updatedAt >= now ? new Date(Date.parse(old.updatedAt) + 1).toISOString() : now;
+export const keyOf = (kind, id) => kind + ':' + id;
+// Merkt im selben Vorgang vor, was noch hochgeladen werden muss (nur wenn ein Gerät angemeldet ist)
+function queue(tx, list) {
+  const o = tx.objectStore('settings');
+  o.get('sync').onsuccess = e => {
+    if (!e.target.result) return;
+    o.get('dirty').onsuccess = x => { const d = (x.target.result || {}).value || {}; for (const [k, at] of list) d[k] = at; o.put({ key: 'dirty', value: d }); };
+  };
+}
+
+
+// Werte setzen, undefined löscht. Wochenziel und Pause gelten auf allen Geräten, alles andere nur hier.
+const SHARED = ['weeklyGoal', 'restSec'], PREFS = 'settings:prefs';
 export async function setSettings(o) {
-  await run(['settings'], 'readwrite', tx => { for (const key in o) tx.objectStore('settings').put({ key, value: o[key] }); });
-  Object.assign(data.settings, o); mark();
+  const shared = SHARED.some(k => k in o); if (shared) o = { ...o, prefsAt: later(new Date().toISOString(), { updatedAt: data.settings.prefsAt || '' }) };
+  await setQuiet(o, shared ? [[PREFS, o.prefsAt]] : null); mark(); if (shared) onWrite();
+}
+export async function setQuiet(o, dirty) {
+  await run(['settings'], 'readwrite', tx => { const s = tx.objectStore('settings'); for (const key in o) o[key] === undefined ? s.delete(key) : s.put({ key, value: o[key] }); if (dirty) queue(tx, dirty); });
+  for (const key in o) if (o[key] === undefined) delete data.settings[key]; else data.settings[key] = o[key];
+}
+export const prefsOf = () => ({ id: 'prefs', ...Object.fromEntries(SHARED.filter(k => data.settings[k] !== undefined).map(k => [k, data.settings[k]])), updatedAt: data.settings.prefsAt || '' });
+export const prefsTo = p => p ? { ...Object.fromEntries(SHARED.filter(k => p[k] > 0).map(k => [k, p[k]])), prefsAt: p.updatedAt } : {};
+
+// So sieht ein Datensatz aus, wenn es ihn nicht mehr geben soll: Trainings gelöscht, anderes ausgeblendet, eingebaute Übungen wie ausgeliefert
+function gone(s, x, now) {
+  if (s === 'sessions') return { ...x, deletedAt: now };
+  const b = s === 'exercises' && BUILTIN.find(y => y.id === x.id); if (!b) return { ...x, active: false };
+  const { names, ...o } = b; return o;
 }
 
 // Schreibt geänderte Datensätze in einem Vorgang, ganz oder gar nicht. Ergebnis ist eine Funktion, die alles rückgängig macht.
@@ -85,25 +117,27 @@ export async function setSettings(o) {
 export async function commit(change, drop) {
   const now = new Date().toISOString(), next = {}, undo = {};
   for (const s of DATA) {
-    next[s] = (change[s] || []).map(x => ({ ...x, updatedAt: now }));
-    undo[s] = next[s].map(x => data[s].find(o => o.id === x.id) || (s === 'sessions' ? { ...x, deletedAt: now } : { ...x, active: false }));
+    next[s] = (change[s] || []).map(x => ({ ...x, updatedAt: later(now, data[s].find(o => o.id === x.id)) }));
+    undo[s] = next[s].map(x => data[s].find(o => o.id === x.id) || gone(s, x, now));
   }
   const used = DATA.filter(s => next[s].length);
   if (!used.length) return async () => {};
-  await run(drop ? [...used, 'draft'] : used, 'readwrite', tx => {
+  await run([...used, 'settings', ...(drop ? ['draft'] : [])], 'readwrite', tx => {
     for (const s of used) next[s].forEach(x => tx.objectStore(s).put(x));
+    queue(tx, used.flatMap(s => next[s].map(x => [keyOf(s, x.id), x.updatedAt])));
     if (drop) tx.objectStore('draft').delete(drop);
   });
   for (const s of used) {
     const m = new Map(next[s].map(x => [x.id, x]));
     data[s] = data[s].map(o => { const n = m.get(o.id); m.delete(o.id); return n || o; }).concat([...m.values()]);
   }
-  mark(); if (drop) bury(drop);
+  mark(); if (drop) bury(drop); onWrite();
   return () => commit(undo);
 }
 
 // Ersetzt den ganzen Bestand (Sicherung einspielen), ebenfalls ganz oder gar nicht.
 export async function replaceAll(d, settings = {}) {
+  if (data.settings.sync) return replaceSynced(d, settings);
   const before = Object.fromEntries(DATA.map(s => [s, data[s]])), old = Object.fromEntries(Object.keys(settings).map(k => [k, data.settings[k]]));
   await run(STORES, 'readwrite', tx => {
     for (const s of DATA) { const o = tx.objectStore(s); o.clear(); d[s].forEach(x => o.put(x)); }
@@ -113,6 +147,70 @@ export async function replaceAll(d, settings = {}) {
   Object.assign(data.settings, settings); mark();
   return () => replaceAll(before, old);
 }
+// Mit Konto: nur die Unterschiede schreiben und Fehlendes als gelöscht vermerken, sonst käme es vom anderen Gerät zurück.
+async function replaceSynced(d, settings) {
+  const change = {}, now = new Date().toISOString(), text = x => flat({ ...x, updatedAt: 0 }), old = Object.fromEntries(Object.keys(settings).map(k => [k, data.settings[k]]));
+  for (const s of DATA) {
+    const mine = new Map(data[s].map(x => [x.id, x])), theirs = new Set(d[s].map(x => x.id));
+    change[s] = d[s].filter(x => !mine.has(x.id) || text(mine.get(x.id)) !== text(x))
+      .concat(data[s].filter(x => !theirs.has(x.id) && !(s === 'sessions' && x.deletedAt)).map(x => gone(s, x, now)).filter(x => text(mine.get(x.id)) !== text(x)));
+  }
+  const undo = await commit(change); if (Object.keys(settings).length) await setSettings(settings);
+  return async () => { await undo(); if (Object.keys(old).length) await setSettings(old); };
+}
+
+// ---------- Abgleich mit dem Konto ----------
+// Erstes Verbinden: zusammengeführten Bestand und Kontodaten gemeinsam schreiben
+export async function connect(d, settings) {
+  await run(STORES, 'readwrite', tx => {
+    for (const s of DATA) { const o = tx.objectStore(s); o.clear(); d[s].forEach(x => o.put(x)); }
+    for (const key in settings) tx.objectStore('settings').put({ key, value: settings[key] });
+  });
+  for (const s of DATA) data[s] = d[s];
+  Object.assign(data.settings, settings); mark();
+}
+// Übernimmt Datensätze aus dem Konto: der jüngere Stand gilt. Ist der eigene jünger, wird er noch einmal hochgeladen.
+export async function applyRemote(list, cursor) {
+  const o = await run(STORES, 'readwrite', tx => {
+    const res = { n: 0 }, mine = [], set = tx.objectStore('settings');
+    set.put({ key: 'cursor', value: cursor });
+    let open = list.length;
+    const now = prefsOf();
+    for (const { kind, rec } of list) tx.objectStore(kind).get(kind === 'settings' ? 'prefsAt' : rec.id).onsuccess = e => {
+      const old = kind === 'settings' ? e.target.result && now : e.target.result, w = old ? newer(old, rec) : 1;
+      if (w > 0) { if (kind === 'settings') { const p = prefsTo(rec); for (const key in p) set.put({ key, value: p[key] }); } else tx.objectStore(kind).put(rec); res.n++; } else if (w < 0) mine.push([keyOf(kind, rec.id), old.updatedAt]);
+      if (!--open && mine.length) queue(tx, mine);
+    };
+    return res;
+  });
+  data.settings.cursor = cursor;
+  if (o.n) { await load(); mark(); }
+  return o.n;
+}
+// > 0: der andere Stand gilt, < 0: der eigene, 0: gleich. Bei gleicher Zeit entscheidet der Inhalt, damit alle Geräte dasselbe wählen.
+export function newer(mine, other) {
+  if (mine.updatedAt !== other.updatedAt) return other.updatedAt > mine.updatedAt ? 1 : -1;
+  const a = flat(mine), b = flat(other); return a === b ? 0 : b > a ? 1 : -1;
+}
+// Alles, was noch hochgeladen werden muss
+export async function waiting() {
+  const o = await run(STORES, 'readonly', tx => {
+    const x = { list: [] };
+    tx.objectStore('settings').get('dirty').onsuccess = e => {
+      for (const key in (e.target.result || {}).value || {}) { const i = key.indexOf(':'), kind = key.slice(0, i); if (key === PREFS) x.list.push({ key, rec: prefsOf() }); else if (DATA.includes(kind)) tx.objectStore(kind).get(key.slice(i + 1)).onsuccess = r => { if (r.target.result) x.list.push({ key, rec: r.target.result }); }; }
+    };
+    return x;
+  });
+  return o.list;
+}
+// Hochgeladen: nur streichen, wenn sich seither nichts geändert hat
+export async function sent(list) {
+  await run(['settings'], 'readwrite', tx => {
+    const s = tx.objectStore('settings');
+    s.get('dirty').onsuccess = e => { const d = (e.target.result || {}).value || {}; for (const x of list) if (d[x.key] === x.rec.updatedAt) delete d[x.key]; s.put({ key: 'dirty', value: d }); };
+  });
+}
+
 
 // ---------- Entwürfe: 'training' (laufendes Training) und 'form' (offenes Eingabeblatt) ----------
 // Doppelt gesichert: localStorage schreibt sofort (auch wenn das Handy die App gleich danach beendet),

@@ -50,7 +50,7 @@ function welcome() {
   paint($('#v-train'), `<section class="card"><h2>${esc(t('welcome'))}</h2><p>${esc(t('welcomeText'))}</p>${seg('lang', [['de', 'Deutsch'], ['en', 'English']], lang())}<p class="muted small">${esc(t('welcomeLocal'))}</p></section>
     <section class="card"><h2>${esc(t('whereTrain'))}</h2>${W.places.map((p, i) => toggle('wPlace', t('locNames')[p.id], p.on).replace('data-act="wPlace"', `data-act="wPlace" data-v="${i}"`) + (p.on ? `<div class="gear"><p class="muted small">${esc(t('whatThere'))}</p>${pills('wGear', EQUIPMENT.map(e => [i + '.' + e, t('equipment')[e]]), v => p.equipment.includes(v.split('.')[1]))}${p.equipment.length ? '' : `<p class="muted small">${esc(t('noGear'))}</p>`}</div>` : '')).join('')}</section>
     <section class="card"><h2>${esc(t('goalAsk'))}</h2><div class="stepper"><button type="button" data-act="wGoal" data-v="-1" aria-label="${esc(t('less'))}">−</button><b>${W.goal}</b><button type="button" data-act="wGoal" data-v="1" aria-label="${esc(t('more'))}">+</button></div></section>
-    <button type="button" class="btn primary big" data-act="wGo">${esc(t('letsGo'))}</button>${btn(t('restore'), 'restore')}`);
+    <button type="button" class="btn primary big" data-act="wGo">${esc(t('letsGo'))}</button>${btn(t('restore'), 'restore')}${btn(t('signInWith'), 'page', 'account')}`);
 }
 async function begin() {
   const on = W.places.filter(p => p.on); if (!on.length) return say(t('needPlace'), { err: true });

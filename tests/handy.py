@@ -185,7 +185,7 @@ with sync_playwright() as p:
     ok('Wochenbild als Bild', d.value.suggested_filename.endswith('.png')); tap(g, '#dBack')
 
     # ---------- Mehr ----------
-    tab(g, 'more'); ok('Mehr passt auf den Bildschirm', wide(g) and g.locator('.foot').bounding_box()['y'] < 560); shot(g, 'mehr'); page_ = lambda k: tap(g, f'.menu [data-v="{k}"]')
+    tab(g, 'more'); ok('Mehr passt auf den Bildschirm', wide(g) and g.locator('.foot').bounding_box()['y'] < 560, g.locator('.foot').bounding_box()); shot(g, 'mehr'); page_ = lambda k: tap(g, f'.menu [data-v="{k}"]')
     page_('settings'); shot(g, 'einstellungen'); g.locator('#oGoal').fill('5'); tap(g, '[data-act="sound"]'); g.wait_for_timeout(150); s = data(g, 'settings'); ok('Einstellungen', s['weeklyGoal'] == 5 and s['sound'] is False); tap(g, '[data-act="sound"]'); g.locator('#oGoal').fill('4'); g.wait_for_timeout(150); tap(g, '#dBack')
     page_('export'); t_ = val(g, '#exText'); ok('Text-Export', t_.count('Push') >= 20 and '↘' in t_ and 'Laufen' in t_ and 'Testhalle' in t_); tap(g, '#dBack'); page_('backup'); shot(g, 'sicherung')
     with g.expect_download() as d: tap(g, '#dBody [data-act="backup"]')
