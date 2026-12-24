@@ -147,7 +147,7 @@ main .month{margin:8px 0 -4px;color:var(--hi)}
 .langrow{display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:700}
 .langrow .seg{flex:0 1 210px}
 .menu{border-top:1px solid var(--line)}
-.menu .vrow{min-height:62px;font-size:17px}
+.menu .vrow{min-height:58px;padding:6px 0;font-size:17px}
 .swatch{flex:none;width:44px;height:44px;border-radius:4px;border:2px solid var(--line);background:linear-gradient(90deg,var(--main) 0 60%,var(--accent) 60%)}
 .themes{display:grid;gap:10px}
 .theme{display:flex;align-items:center;gap:14px;min-height:64px;padding:8px 14px 8px 8px;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-align:left}
